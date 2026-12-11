@@ -38,6 +38,9 @@
   var isLeft = position === "bottom-left";
   var isOpen = false;
   var isSending = false;
+  var isTyping = false;
+  var typingText = "";
+  var typingTimer = null;
   var chatPaused = false;
   var leadSent = false;
   var isPro = false;
@@ -65,6 +68,15 @@
         sessionStorage.removeItem(storageKey);
       }
     } catch (e) {}
+  }
+
+  function stopTypingAnimation() {
+    if (typingTimer) {
+      clearTimeout(typingTimer);
+      typingTimer = null;
+    }
+    isTyping = false;
+    typingText = "";
   }
 
   var styles = document.createElement("style");
@@ -124,6 +136,7 @@
       align-items: center;
       justify-content: space-between;
       padding-bottom: 10px;
+      flex-shrink: 0;
     }
     .pv-title {
       font-size: 14px;
@@ -166,7 +179,9 @@
     }
     .pv-body {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       padding: 12px 4px 12px 0;
       display: flex;
       flex-direction: column;
@@ -281,6 +296,7 @@
     }
     .pv-footer {
       padding-top: 8px;
+      flex-shrink: 0;
     }
     .pv-form {
       display: flex;
@@ -365,12 +381,15 @@
     @media (max-width: 639px) {
       .pv-modal {
         position: fixed;
-        inset: 0;
+        top: var(--pv-top, 0px);
+        left: 0;
+        right: 0;
+        bottom: auto;
         width: 100vw;
-        height: 100dvh;
+        height: var(--pv-height, 100dvh);
+        min-height: 0;
         max-width: none;
-        min-height: 100dvh;
-        max-height: 100dvh;
+        max-height: none;
         border-radius: 0;
         border: none;
         box-shadow: none;
@@ -383,7 +402,7 @@
         transform: translateY(0) scale(1);
       }
       .pv-input {
-        font-size: 15px;
+        font-size: 16px;
       }
     }
 
@@ -491,6 +510,26 @@
     bodyEl.scrollTop = bodyEl.scrollHeight;
   }
 
+  function syncMobileViewport() {
+    var isMobile = window.innerWidth <= 639;
+    if (!isMobile || !isOpen) {
+      modalEl.style.removeProperty("--pv-height");
+      modalEl.style.removeProperty("--pv-top");
+      return;
+    }
+
+    var vv = window.visualViewport;
+    if (vv) {
+      modalEl.style.setProperty("--pv-height", Math.round(vv.height) + "px");
+      modalEl.style.setProperty("--pv-top", Math.round(vv.offsetTop) + "px");
+    } else {
+      modalEl.style.setProperty("--pv-height", window.innerHeight + "px");
+      modalEl.style.setProperty("--pv-top", "0px");
+    }
+
+    scrollBodyToBottom();
+  }
+
   function syncBodyLock() {
     var isMobile = window.innerWidth <= 639;
     if (isOpen && isMobile) {
@@ -498,12 +537,25 @@
     } else {
       document.documentElement.style.overflow = "";
     }
+    syncMobileViewport();
   }
 
   window.addEventListener("resize", syncBodyLock);
 
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncMobileViewport);
+    window.visualViewport.addEventListener("scroll", syncMobileViewport);
+  }
+
+  inputEl.addEventListener("focus", function () {
+    syncMobileViewport();
+    setTimeout(syncMobileViewport, 150);
+    setTimeout(syncMobileViewport, 350);
+  });
+
   function syncSendButton() {
-    var shouldDisable = chatPaused || isSending || inputEl.value.trim().length === 0;
+    var shouldDisable =
+      chatPaused || isSending || isTyping || inputEl.value.trim().length === 0;
     sendBtn.disabled = shouldDisable;
     if (shouldDisable) {
       sendBtn.classList.add("disabled");
@@ -514,7 +566,8 @@
 
   function renderBody(errorText) {
     bodyEl.innerHTML = "";
-    resetBtn.style.display = !chatPaused && messages.length > 0 ? "inline-block" : "none";
+    resetBtn.style.display =
+      !chatPaused && !isTyping && messages.length > 0 ? "inline-block" : "none";
     formEl.style.display = chatPaused ? "none" : "flex";
     syncBranding();
 
@@ -533,7 +586,7 @@
       return;
     }
 
-    if (messages.length === 0) {
+    if (messages.length === 0 && !isTyping) {
       var welcome = document.createElement("div");
       welcome.className = "pv-welcome";
       welcome.innerHTML =
@@ -552,6 +605,16 @@
       row.appendChild(bubble);
       bodyEl.appendChild(row);
     });
+
+    if (isTyping) {
+      var typingRow = document.createElement("div");
+      typingRow.className = "pv-row assistant";
+      var typingBubble = document.createElement("div");
+      typingBubble.className = "pv-bubble";
+      typingBubble.textContent = typingText;
+      typingRow.appendChild(typingBubble);
+      bodyEl.appendChild(typingRow);
+    }
 
     if (isSending) {
       var thinking = document.createElement("p");
@@ -578,10 +641,43 @@
     syncSendButton();
   }
 
+  function typeAssistantReply(fullReply, onComplete) {
+    stopTypingAnimation();
+    var tokens = fullReply.match(/\S+\s*/g) || [fullReply];
+    var index = 0;
+    isTyping = true;
+    typingText = "";
+    renderBody();
+
+    function step() {
+      if (!isTyping) return;
+      if (index < tokens.length) {
+        typingText += tokens[index];
+        index += 1;
+        renderBody();
+        var currentToken = tokens[index - 1] || "";
+        var delay = /[.!?…\n]\s*$/.test(currentToken) ? 95 : 42;
+        typingTimer = setTimeout(step, delay);
+      } else {
+        var finalText = fullReply;
+        stopTypingAnimation();
+        messages.push({ role: "assistant", content: finalText });
+        saveState();
+        renderBody();
+        if (typeof onComplete === "function") {
+          onComplete();
+        }
+      }
+    }
+
+    typingTimer = setTimeout(step, 35);
+  }
+
   function sendMessage() {
     var text = inputEl.value.trim();
-    if (!text || isSending || chatPaused) return;
+    if (!text || isSending || isTyping || chatPaused) return;
 
+    stopTypingAnimation();
     isSending = true;
     inputEl.value = "";
     messages.push({ role: "user", content: text });
@@ -599,6 +695,8 @@
         });
       })
       .then(function (result) {
+        isSending = false;
+
         if (result.status === 429) {
           messages.pop();
           chatPaused = true;
@@ -616,21 +714,19 @@
         if (typeof result.data.plan === "string") {
           setPlanFromServer(result.data.plan);
         }
-        if (result.data.reply) {
-          messages.push({ role: "assistant", content: result.data.reply });
-        }
         if (result.data.leadSent) {
           leadSent = true;
         }
-        saveState();
-        renderBody();
+        if (result.data.reply) {
+          typeAssistantReply(result.data.reply);
+        } else {
+          saveState();
+          renderBody();
+        }
       })
       .catch(function () {
-        renderBody("Network error while sending message.");
-      })
-      .finally(function () {
         isSending = false;
-        renderBody();
+        renderBody("Network error while sending message.");
       });
   }
 
@@ -641,6 +737,7 @@
       syncBodyLock();
       renderBody();
       setTimeout(function () {
+        syncMobileViewport();
         scrollBodyToBottom();
         if (!chatPaused) {
           inputEl.focus({ preventScroll: true });
@@ -659,6 +756,8 @@
   });
 
   resetBtn.addEventListener("click", function () {
+    if (isTyping) return;
+    stopTypingAnimation();
     messages = [];
     leadSent = false;
     inputEl.value = "";
