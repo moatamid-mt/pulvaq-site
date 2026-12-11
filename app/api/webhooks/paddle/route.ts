@@ -1,0 +1,201 @@
+import crypto from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+const PRO_MONTHLY_LIMIT = 1000;
+const FREE_MONTHLY_LIMIT = 15;
+const MAX_TIMESTAMP_DRIFT_SECONDS = 300;
+
+function getSupabaseAdmin() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey);
+}
+
+function verifyPaddleSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  secret: string | undefined
+): boolean {
+  if (!secret || !signatureHeader) {
+    return false;
+  }
+
+  const parts = Object.fromEntries(
+    signatureHeader
+      .split(";")
+      .map((item) => item.trim().split("="))
+      .filter(([k, v]) => Boolean(k) && Boolean(v))
+  );
+
+  const ts = parts.ts;
+  const h1 = parts.h1;
+  if (!ts || !h1) return false;
+
+  const tsSeconds = Number(ts);
+  if (!Number.isFinite(tsSeconds)) return false;
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSeconds - tsSeconds) > MAX_TIMESTAMP_DRIFT_SECONDS) {
+    return false;
+  }
+
+  const payload = `${ts}:${rawBody}`;
+  const computed = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("hex");
+
+  try {
+    const computedBuf = Buffer.from(computed, "hex");
+    const h1Buf = Buffer.from(h1, "hex");
+    if (computedBuf.length !== h1Buf.length) return false;
+    return crypto.timingSafeEqual(computedBuf, h1Buf);
+  } catch {
+    return false;
+  }
+}
+
+async function updateWidgetRecord(
+  supabaseAdmin: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  payload: Record<string, unknown>,
+  identifiers: {
+    widgetId?: string;
+    subscriptionId?: string | null;
+    userId?: string;
+  }
+) {
+  const { widgetId, subscriptionId, userId } = identifiers;
+  const query = supabaseAdmin.from("widgets").update(payload);
+
+  if (widgetId) {
+    return await query.eq("id", widgetId);
+  }
+  if (subscriptionId) {
+    return await query.eq("paddle_subscription_id", subscriptionId);
+  }
+  if (userId) {
+    return await query.eq("user_id", userId);
+  }
+
+  return {
+    error: new Error(
+      "Missing target identifier (widgetId, subscriptionId, or userId)"
+    ),
+  };
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const rawBody = await req.text();
+    const signature = req.headers.get("paddle-signature");
+
+    const isValid = verifyPaddleSignature(
+      rawBody,
+      signature,
+      process.env.PADDLE_WEBHOOK_SECRET
+    );
+
+    if (!isValid) {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
+
+    const supabaseAdmin = getSupabaseAdmin();
+    if (!supabaseAdmin) {
+      console.error("Missing Supabase admin env variables");
+      return NextResponse.json(
+        { error: "Server configuration error" },
+        { status: 500 }
+      );
+    }
+
+    const event = JSON.parse(rawBody);
+    const eventType: string | undefined = event?.event_type;
+    const data = event?.data ?? {};
+
+    const customData = data?.custom_data ?? {};
+    const userId: string | undefined = customData.userId || customData.user_id;
+    const widgetId: string | undefined =
+      customData.widgetId || customData.widget_id;
+
+    const customerId: string | null = data?.customer_id ?? null;
+    const subscriptionId: string | null =
+      data?.subscription_id ??
+      (eventType?.startsWith("subscription.") ? data?.id ?? null : null);
+
+    const isCanceledUpdate =
+      eventType === "subscription.updated" && data?.status === "canceled";
+
+    const shouldResetUsage =
+      eventType === "subscription.activated" ||
+      eventType === "transaction.completed";
+
+    if (
+      !isCanceledUpdate &&
+      (eventType === "subscription.activated" ||
+        eventType === "subscription.updated" ||
+        eventType === "transaction.completed")
+    ) {
+      const upgradePayload: Record<string, unknown> = {
+        plan: "pro",
+        monthly_limit: PRO_MONTHLY_LIMIT,
+        ...(shouldResetUsage ? { monthly_used: 0, last_alert_level: 0 } : {}),
+        ...(customerId ? { paddle_customer_id: customerId } : {}),
+        ...(subscriptionId ? { paddle_subscription_id: subscriptionId } : {}),
+      };
+
+      const { error } = await updateWidgetRecord(supabaseAdmin, upgradePayload, {
+        widgetId,
+        subscriptionId,
+        userId,
+      });
+
+      if (error) {
+        console.error("Supabase upgrade update failed:", error);
+        return NextResponse.json(
+          { error: "Database update failed" },
+          { status: 500 }
+        );
+      }
+    }
+
+    if (
+      eventType === "subscription.canceled" ||
+      eventType === "subscription.past_due" ||
+      isCanceledUpdate
+    ) {
+      const downgradePayload: Record<string, unknown> = {
+        plan: "free",
+        monthly_limit: FREE_MONTHLY_LIMIT,
+        last_alert_level: 0,
+      };
+
+      const { error } = await updateWidgetRecord(
+        supabaseAdmin,
+        downgradePayload,
+        {
+          subscriptionId,
+          widgetId,
+          userId,
+        }
+      );
+
+      if (error) {
+        console.error("Supabase downgrade update failed:", error);
+        return NextResponse.json(
+          { error: "Database update failed" },
+          { status: 500 }
+        );
+      }
+    }
+
+    return NextResponse.json({ received: true }, { status: 200 });
+  } catch (err) {
+    console.error("Paddle webhook error:", err);
+    return NextResponse.json(
+      { error: "Webhook handler failed" },
+      { status: 500 }
+    );
+  }
+}
