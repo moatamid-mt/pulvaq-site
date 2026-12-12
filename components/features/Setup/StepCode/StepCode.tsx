@@ -5,7 +5,7 @@ import { useUser } from "@clerk/nextjs";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { UpgradeToProCard } from "./UpgradeToProCard";
+import UpgradeToProCard from "./UpgradeToProCard";
 
 export interface StepCodePreviewConfig {
   widgetId?: string;
@@ -18,8 +18,6 @@ export interface StepCodePreviewConfig {
 interface StepCodeProps {
   config?: StepCodePreviewConfig;
   isPro?: boolean;
-  manageSubscriptionUrl?: string | null;
-  onSubscriptionCanceled?: () => void | Promise<void>;
   onBack?: () => void;
   onFinish?: () => void;
 }
@@ -27,8 +25,6 @@ interface StepCodeProps {
 export default function StepCode({
   config,
   isPro = false,
-  manageSubscriptionUrl,
-  onSubscriptionCanceled,
   onBack,
   onFinish,
 }: StepCodeProps) {
@@ -264,15 +260,13 @@ export default function StepCode({
           </motion.button>
         </div>
 
-        {/* بطاقة الاشتراك والإدارة / الإلغاء */}
+        {/* بطاقة الاشتراك والإدارة */}
         {isPro ? (
           <UpgradeToProCard
             isPro={true}
             userId={user?.id}
             widgetId={config?.widgetId}
             customerEmail={user?.primaryEmailAddress?.emailAddress}
-            manageSubscriptionUrl={manageSubscriptionUrl}
-            onSubscriptionCanceled={onSubscriptionCanceled}
           />
         ) : (
           <div className="rounded-lg border border-[#E5E7EB] bg-white p-4">
