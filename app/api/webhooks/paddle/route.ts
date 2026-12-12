@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-export const runtime = "nodejs";
 
 const PRO_MONTHLY_LIMIT = 1000;
 const FREE_MONTHLY_LIMIT = 15;
