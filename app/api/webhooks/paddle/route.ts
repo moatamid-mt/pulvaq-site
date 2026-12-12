@@ -137,7 +137,16 @@ export async function POST(req: NextRequest) {
     );
 
     if (!isValid) {
-      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+      return NextResponse.json(
+        {
+          error: "Invalid signature",
+          hasSecret: Boolean(process.env.PADDLE_WEBHOOK_SECRET),
+          secretLen: process.env.PADDLE_WEBHOOK_SECRET?.length ?? 0,
+          hasSig: Boolean(signature),
+          rawBodyLen: rawBody.length,
+        },
+        { status: 401 }
+      );
     }
 
     const supabaseAdmin = getSupabaseAdmin();
