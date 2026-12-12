@@ -124,6 +124,12 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.text();
     const signature = req.headers.get("paddle-signature");
 
+    console.log("PADDLE_DEBUG", {
+      hasSig: Boolean(signature),
+      hasSecret: Boolean(process.env.PADDLE_WEBHOOK_SECRET),
+      secretLen: process.env.PADDLE_WEBHOOK_SECRET?.length ?? 0,
+    });
+
     const isValid = verifyPaddleSignature(
       rawBody,
       signature,
