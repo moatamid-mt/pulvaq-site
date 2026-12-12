@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+export const runtime = "nodejs";
+
 const PRO_MONTHLY_LIMIT = 1000;
 const FREE_MONTHLY_LIMIT = 15;
 const MAX_TIMESTAMP_DRIFT_SECONDS = 300;
@@ -179,12 +181,14 @@ export async function POST(req: NextRequest) {
       (scheduledAction === "cancel" || status === "canceled");
 
     const shouldResetUsage =
+      eventType === "subscription.created" ||
       eventType === "subscription.activated" ||
       eventType === "transaction.completed";
 
     if (
       !isScheduledToCancelAtPeriodEnd &&
-      (eventType === "subscription.activated" ||
+      (eventType === "subscription.created" ||
+        eventType === "subscription.activated" ||
         eventType === "subscription.updated" ||
         eventType === "transaction.completed")
     ) {
