@@ -18,7 +18,13 @@ function verifyPaddleSignature(
   signatureHeader: string | null,
   secret: string | undefined
 ): boolean {
-  if (!secret || !signatureHeader) {
+  if (!secret) {
+    console.error("SIG_FAIL: secret is missing");
+    return false;
+  }
+
+  if (!signatureHeader) {
+    console.error("SIG_FAIL: paddle-signature header is missing");
     return false;
   }
 
@@ -31,13 +37,24 @@ function verifyPaddleSignature(
 
   const ts = parts.ts;
   const h1 = parts.h1;
-  if (!ts || !h1) return false;
+  if (!ts || !h1) {
+    console.error("SIG_FAIL: missing ts or h1", {
+      hasTs: Boolean(ts),
+      hasH1: Boolean(h1),
+    });
+    return false;
+  }
 
   const tsSeconds = Number(ts);
-  if (!Number.isFinite(tsSeconds)) return false;
-
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (Math.abs(nowSeconds - tsSeconds) > MAX_TIMESTAMP_DRIFT_SECONDS) {
+  const drift = Math.abs(nowSeconds - tsSeconds);
+
+  if (!Number.isFinite(tsSeconds) || drift > MAX_TIMESTAMP_DRIFT_SECONDS) {
+    console.error("SIG_FAIL: timestamp drift", {
+      tsSeconds,
+      nowSeconds,
+      drift,
+    });
     return false;
   }
 
@@ -50,9 +67,25 @@ function verifyPaddleSignature(
   try {
     const computedBuf = Buffer.from(computed, "hex");
     const h1Buf = Buffer.from(h1, "hex");
-    if (computedBuf.length !== h1Buf.length) return false;
-    return crypto.timingSafeEqual(computedBuf, h1Buf);
+    if (computedBuf.length !== h1Buf.length) {
+      console.error("SIG_FAIL: length mismatch", {
+        computedLen: computedBuf.length,
+        h1Len: h1Buf.length,
+        secretLen: secret.length,
+      });
+      return false;
+    }
+
+    const ok = crypto.timingSafeEqual(computedBuf, h1Buf);
+    if (!ok) {
+      console.error("SIG_FAIL: hash mismatch", {
+        secretLen: secret.length,
+        rawBodyLen: rawBody.length,
+      });
+    }
+    return ok;
   } catch {
+    console.error("SIG_FAIL: buffer/hex error");
     return false;
   }
 }
