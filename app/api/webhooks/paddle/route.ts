@@ -63,26 +63,26 @@ async function updateWidgetRecord(
   identifiers: {
     widgetId?: string;
     subscriptionId?: string | null;
-    userId?: string;
   }
 ) {
-  const { widgetId, subscriptionId, userId } = identifiers;
-  const query = supabaseAdmin.from("widgets").update(payload);
+  const { widgetId, subscriptionId } = identifiers;
 
   if (widgetId) {
-    return await query.eq("id", widgetId);
+    return await supabaseAdmin
+      .from("widgets")
+      .update(payload)
+      .eq("id", widgetId);
   }
+
   if (subscriptionId) {
-    return await query.eq("paddle_subscription_id", subscriptionId);
-  }
-  if (userId) {
-    return await query.eq("user_id", userId);
+    return await supabaseAdmin
+      .from("widgets")
+      .update(payload)
+      .eq("paddle_subscription_id", subscriptionId);
   }
 
   return {
-    error: new Error(
-      "Missing target identifier (widgetId, subscriptionId, or userId)"
-    ),
+    error: new Error("Missing target identifier (widgetId or subscriptionId)"),
   };
 }
 
@@ -115,7 +115,6 @@ export async function POST(req: NextRequest) {
     const data = event?.data ?? {};
 
     const customData = data?.custom_data ?? {};
-    const userId: string | undefined = customData.userId || customData.user_id;
     const widgetId: string | undefined =
       customData.widgetId || customData.widget_id;
 
@@ -124,15 +123,19 @@ export async function POST(req: NextRequest) {
       data?.subscription_id ??
       (eventType?.startsWith("subscription.") ? data?.id ?? null : null);
 
-    const isCanceledUpdate =
-      eventType === "subscription.updated" && data?.status === "canceled";
+    const status = String(data?.status ?? "").toLowerCase();
+    const scheduledAction = data?.scheduled_change?.action;
+
+    const isScheduledToCancelAtPeriodEnd =
+      eventType === "subscription.updated" &&
+      (scheduledAction === "cancel" || status === "canceled");
 
     const shouldResetUsage =
       eventType === "subscription.activated" ||
       eventType === "transaction.completed";
 
     if (
-      !isCanceledUpdate &&
+      !isScheduledToCancelAtPeriodEnd &&
       (eventType === "subscription.activated" ||
         eventType === "subscription.updated" ||
         eventType === "transaction.completed")
@@ -148,7 +151,6 @@ export async function POST(req: NextRequest) {
       const { error } = await updateWidgetRecord(supabaseAdmin, upgradePayload, {
         widgetId,
         subscriptionId,
-        userId,
       });
 
       if (error) {
@@ -162,8 +164,7 @@ export async function POST(req: NextRequest) {
 
     if (
       eventType === "subscription.canceled" ||
-      eventType === "subscription.past_due" ||
-      isCanceledUpdate
+      eventType === "subscription.past_due"
     ) {
       const downgradePayload: Record<string, unknown> = {
         plan: "free",
@@ -175,9 +176,8 @@ export async function POST(req: NextRequest) {
         supabaseAdmin,
         downgradePayload,
         {
-          subscriptionId,
           widgetId,
-          userId,
+          subscriptionId,
         }
       );
 
