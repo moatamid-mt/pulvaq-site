@@ -16,7 +16,7 @@ interface StepStyleProps {
   widgetId?: string;
   businessName?: string;
   onChange?: (data: StepStyleData) => void;
-  onBack?: () => void;
+  onBack?: () => void | Promise<void>;
   onSave?: (data: StepStyleData) => void | Promise<void>;
   isSaving?: boolean;
   errorMessage?: string | null;
@@ -67,6 +67,7 @@ export default function StepStyle({
   const [position, setPosition] = useState<WidgetPosition>(
     initialData?.position ?? "bottom-right"
   );
+  const [isGoingBack, setIsGoingBack] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialData?.buttonColor) {
@@ -85,6 +86,8 @@ export default function StepStyle({
   }, [initialData?.buttonColor, initialData?.position]);
 
   const shouldReduceMotion = useReducedMotion();
+
+  const isBusy = isSaving || isGoingBack;
 
   const activeColor = isCustomMode
     ? normalizeHex(customHexInput) ?? buttonColor
@@ -139,9 +142,19 @@ export default function StepStyle({
     notifyChange(activeColor, nextPosition);
   };
 
+  const handleBackClick = async () => {
+    if (isBusy || !onBack) return;
+    setIsGoingBack(true);
+    try {
+      await onBack();
+    } finally {
+      setIsGoingBack(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSaving) return;
+    if (isBusy) return;
 
     await onSave?.({
       buttonColor: activeColor,
@@ -159,19 +172,19 @@ export default function StepStyle({
             ? { duration: 0 }
             : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const }
         }
-        className="w-full space-y-6"
+        className="w-full space-y-6 bg-[#FFFFFF] pb-24 sm:pb-6"
       >
         <div>
-          <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
+          <h1 className="text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
             Customize your clinic widget
           </h1>
 
-          <p className="mt-1.5 text-sm text-[#555555]">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#555555]">
             Match the floating patient chat button with your dental clinic
             website.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-6 sm:mt-7 space-y-5">
             {/* اختيار لون الزر */}
             <div>
               <span className="block text-xs font-medium text-[#111111]">
@@ -195,10 +208,11 @@ export default function StepStyle({
                       role="radio"
                       aria-checked={isSelected}
                       aria-label={color.name}
+                      disabled={isBusy}
                       onClick={() => handlePresetSelect(color.value)}
                       whileTap={shouldReduceMotion ? undefined : { scale: 0.94 }}
                       style={{ backgroundColor: color.value }}
-                      className={`w-8 h-8 rounded-full transition-all cursor-pointer outline-none ${
+                      className={`h-9 w-9 sm:h-8 sm:w-8 rounded-full transition-all cursor-pointer outline-none disabled:opacity-50 ${
                         isSelected
                           ? "ring-2 ring-offset-2 ring-[#3B82F6]"
                           : "opacity-85 hover:opacity-100"
@@ -209,15 +223,16 @@ export default function StepStyle({
 
                 {/* خيار لون مخصص */}
                 <label
-                  className={`h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                  className={`min-h-[36px] h-9 sm:h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-2 transition-colors cursor-pointer ${
                     isCustomMode
                       ? "border-[#3B82F6] bg-[#EFF6FF] text-[#111111]"
-                      : "border-[#E5E7EB] bg-transparent text-[#555555] hover:border-[#3B82F6] hover:text-[#111111]"
+                      : "border-[#E5E7EB] bg-[#FFFFFF] text-[#555555] hover:border-[#3B82F6] hover:text-[#111111]"
                   }`}
                 >
                   <input
                     type="color"
                     aria-label="Pick custom color"
+                    disabled={isBusy}
                     value={normalizeHex(customHexInput) ?? "#5B6CFF"}
                     onChange={handleCustomPickerChange}
                     className="w-4 h-4 rounded cursor-pointer border-0 bg-transparent p-0"
@@ -229,12 +244,16 @@ export default function StepStyle({
                   <input
                     type="text"
                     aria-label="Custom HEX color code"
+                    disabled={isBusy}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={customHexInput}
                     onChange={handleCustomTextChange}
                     onBlur={handleCustomTextBlur}
                     placeholder="#5B6CFF"
                     maxLength={7}
-                    className="w-24 rounded-lg border border-[#E5E7EB] bg-transparent px-3 py-1.5 text-xs font-mono text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
+                    className="w-24 min-h-[36px] rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-1.5 text-sm sm:text-xs font-mono text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
                   />
                 ) : null}
               </div>
@@ -260,11 +279,12 @@ export default function StepStyle({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
+                      disabled={isBusy}
                       onClick={() => handlePositionSelect(option.value)}
-                      className={`rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer outline-none ${
+                      className={`min-h-[44px] rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer outline-none disabled:opacity-50 ${
                         isSelected
                           ? "border-[#3B82F6] bg-[#EFF6FF] text-[#111111]"
-                          : "border-[#E5E7EB] bg-transparent text-[#555555] hover:border-[#3B82F6] hover:text-[#111111]"
+                          : "border-[#E5E7EB] bg-[#FFFFFF] text-[#555555] hover:border-[#3B82F6] hover:text-[#111111]"
                       }`}
                     >
                       {option.label}
@@ -281,23 +301,35 @@ export default function StepStyle({
             ) : null}
 
             {/* أزرار الرجوع والحفظ */}
-            <div className="pt-2 flex items-center gap-3">
+            <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
               <button
                 type="button"
-                onClick={onBack}
-                disabled={isSaving}
-                className="rounded-lg border border-[#E5E7EB] bg-transparent text-[#111111] px-4 py-3 text-sm font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer disabled:opacity-50"
+                onClick={handleBackClick}
+                disabled={isBusy}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] text-[#111111] px-4 py-3 text-sm font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer disabled:opacity-60"
               >
-                Back
+                {isGoingBack && (
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-[#3B82F6]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{isGoingBack ? "Going back..." : "Back"}</span>
               </button>
 
               <motion.button
                 type="submit"
-                disabled={isSaving}
+                disabled={isBusy}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-                className="flex-1 rounded-lg bg-[#3B82F6] text-white py-3 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] disabled:opacity-60 transition-all cursor-pointer"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#3B82F6] text-white py-3 px-4 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] disabled:opacity-60 transition-all cursor-pointer"
               >
-                {isSaving ? "Saving..." : "Save & Get Code"}
+                {isSaving && (
+                  <span
+                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{isSaving ? "Saving..." : "Save & Get Code"}</span>
               </motion.button>
             </div>
           </form>
@@ -306,10 +338,10 @@ export default function StepStyle({
 
       {/* معاينة زر الودجت على حافة الشاشة بنفس سلوك المنتج النهائي */}
       <div
-        className={`fixed bottom-6 z-40 w-max ${
+        className={`fixed bottom-4 sm:bottom-6 z-40 w-max ${
           position === "bottom-left"
-            ? "left-6 sm:left-10"
-            : "right-6 sm:right-10"
+            ? "left-4 sm:left-10"
+            : "right-4 sm:right-10"
         }`}
       >
         <ChatWidget
@@ -318,10 +350,10 @@ export default function StepStyle({
           buttonColor={activeColor}
           position={position}
           showPreviewHint
-          className={`fixed bottom-6 z-40 ${
+          className={`fixed bottom-4 sm:bottom-6 z-40 ${
             position === "bottom-left"
-              ? "left-6 sm:left-10"
-              : "right-6 sm:right-10"
+              ? "left-4 sm:left-10"
+              : "right-4 sm:right-10"
           }`}
         />
       </div>

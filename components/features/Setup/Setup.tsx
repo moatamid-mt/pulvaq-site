@@ -195,7 +195,7 @@ function SetupContent({ isPro = false, initialData, onFinish }: SetupProps) {
     <Tabs.Root
       value={currentStep}
       onValueChange={(val) => goToStep(val as StepKey)}
-      className="min-h-screen w-full text-[#111111] flex flex-col px-6 sm:px-14 py-8"
+      className="min-h-screen w-full bg-[#FFFFFF] text-[#111111] flex flex-col px-4 sm:px-14 py-5 sm:py-8"
     >
       {/* الهيدر: Pulvaq يساراً و UserButton يميناً */}
       <header className="w-full flex items-center justify-between min-h-8">
@@ -209,8 +209,8 @@ function SetupContent({ isPro = false, initialData, onFinish }: SetupProps) {
         <UserButton />
       </header>
 
-      {/* منطقة ما تحت الهيدر */}
-      <div className="relative flex-1 w-full flex flex-col justify-center py-8">
+      {/* منطقة ما تحت الهيدر: تبدأ من الأعلى على الهاتف ومتوسطة عمودياً على التابلت والديسكتوب */}
+      <div className="relative flex-1 w-full flex flex-col justify-start sm:justify-center pt-5 pb-6 sm:py-8">
         <div className="relative z-10 w-full max-w-lg mx-auto">
           <p className="text-xs text-[#666666] mb-3">
             Step {currentIndex + 1} of {STEPS.length}
@@ -285,7 +285,7 @@ function SetupContent({ isPro = false, initialData, onFinish }: SetupProps) {
 
 export default function Setup(props: SetupProps) {
   return (
-    <Suspense fallback={<div className="min-h-screen w-full bg-[#F8FAFC]" />}>
+    <Suspense fallback={<div className="min-h-screen w-full bg-[#FFFFFF]" />}>
       <SetupContent {...props} />
     </Suspense>
   );

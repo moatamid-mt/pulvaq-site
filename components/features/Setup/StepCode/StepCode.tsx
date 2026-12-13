@@ -18,8 +18,8 @@ export interface StepCodePreviewConfig {
 interface StepCodeProps {
   config?: StepCodePreviewConfig;
   isPro?: boolean;
-  onBack?: () => void;
-  onFinish?: () => void;
+  onBack?: () => void | Promise<void>;
+  onFinish?: () => void | Promise<void>;
 }
 
 export default function StepCode({
@@ -29,6 +29,7 @@ export default function StepCode({
   onFinish,
 }: StepCodeProps) {
   const [copied, setCopied] = useState(false);
+  const [isGoingBack, setIsGoingBack] = useState(false);
   const [isOpeningCheckout, setIsOpeningCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const paddleRef = useRef<Paddle | null>(null);
@@ -132,6 +133,16 @@ export default function StepCode({
     }
   };
 
+  const handleBackClick = async () => {
+    if (isGoingBack || isOpeningCheckout || !onBack) return;
+    setIsGoingBack(true);
+    try {
+      await onBack();
+    } finally {
+      setIsGoingBack(false);
+    }
+  };
+
   const handleDoneClick = () => {
     toast.success(
       "All set. Once added to your dental clinic site, patient callback summaries go to your email.",
@@ -200,27 +211,27 @@ export default function StepCode({
           ? { duration: 0 }
           : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const }
       }
-      className="w-full"
+      className="w-full bg-[#FFFFFF]"
     >
-      <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
+      <h1 className="text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
         Install your clinic widget
       </h1>
 
-      <p className="mt-1.5 text-sm text-[#555555]">
+      <p className="mt-1.5 text-sm leading-relaxed text-[#555555]">
         Paste this snippet before{" "}
-        <code className="text-xs bg-white border border-[#E5E7EB] px-1.5 py-0.5 rounded text-[#111111]">
+        <code className="text-xs bg-[#FFFFFF] border border-[#E5E7EB] px-1.5 py-0.5 rounded text-[#111111] break-all">
           &lt;/body&gt;
         </code>{" "}
         on your dental clinic website. Patient callback requests go to{" "}
-        <span className="font-medium text-[#111111]">
+        <span className="font-medium text-[#111111] break-all">
           {config?.notificationEmail?.trim() || "your clinic email"}
         </span>
         .
       </p>
 
-      <div className="mt-7 space-y-5">
+      <div className="mt-6 sm:mt-7 space-y-5">
         {/* صندوق الكود */}
-        <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
+        <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] overflow-hidden">
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#E2E8F0] bg-[#F8FAFC]">
             <span className="text-xs font-medium text-[#555555]">
               HTML Snippet
@@ -229,32 +240,40 @@ export default function StepCode({
             <button
               type="button"
               onClick={handleCopy}
-              className="rounded-md border border-[#E5E7EB] bg-white px-3 py-1 text-xs font-medium text-[#111111] hover:border-[#3B82F6] transition-colors cursor-pointer"
+              className="min-h-[36px] rounded-md border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#111111] hover:border-[#3B82F6] transition-colors cursor-pointer"
             >
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
 
-          <pre className="p-3.5 text-xs leading-relaxed text-[#111111] overflow-x-auto">
+          <pre className="p-3.5 text-xs leading-relaxed text-[#111111] overflow-x-auto bg-[#FFFFFF]">
             <code>{snippet}</code>
           </pre>
         </div>
 
         {/* أزرار الرجوع والإنهاء */}
-        <div className="pt-1 flex items-center gap-3">
+        <div className="pt-1 flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
-            className="rounded-lg border border-[#E5E7EB] bg-transparent text-[#111111] px-4 py-3 text-sm font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer"
+            onClick={handleBackClick}
+            disabled={isGoingBack || isOpeningCheckout}
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] text-[#111111] px-4 py-3 text-sm font-medium hover:bg-[#F1F5F9] transition-colors cursor-pointer disabled:opacity-60"
           >
-            Back
+            {isGoingBack && (
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-[#3B82F6]"
+                aria-hidden="true"
+              />
+            )}
+            <span>{isGoingBack ? "Going back..." : "Back"}</span>
           </button>
 
           <motion.button
             type="button"
             onClick={handleDoneClick}
+            disabled={isGoingBack}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-            className="flex-1 rounded-lg bg-[#3B82F6] text-white py-3 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] transition-all cursor-pointer"
+            className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#3B82F6] text-white py-3 px-4 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] disabled:opacity-60 transition-all cursor-pointer"
           >
             Done
           </motion.button>
@@ -269,13 +288,13 @@ export default function StepCode({
             customerEmail={user?.primaryEmailAddress?.emailAddress}
           />
         ) : (
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] p-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-[#111111]">
                   Upgrade to Pro
                 </p>
-                <p className="mt-0.5 text-xs text-[#555555]">
+                <p className="mt-0.5 text-xs leading-relaxed text-[#555555]">
                   Higher monthly patient inquiries &amp; callback alerts.
                 </p>
               </div>
@@ -283,10 +302,16 @@ export default function StepCode({
               <button
                 type="button"
                 onClick={handleUpgradeClick}
-                disabled={isOpeningCheckout}
-                className="shrink-0 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-2 text-xs font-medium text-[#111111] hover:border-[#3B82F6] hover:bg-[#EFF6FF] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isOpeningCheckout || isGoingBack}
+                className="w-full sm:w-auto min-h-[40px] shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-2 text-xs font-medium text-[#111111] hover:border-[#3B82F6] hover:bg-[#EFF6FF] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isOpeningCheckout ? "Opening..." : "Upgrade to Pro"}
+                {isOpeningCheckout && (
+                  <span
+                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-[#3B82F6]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{isOpeningCheckout ? "Opening..." : "Upgrade to Pro"}</span>
               </button>
             </div>
 

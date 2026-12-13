@@ -47,18 +47,18 @@ export default function StepInfo({
           ? { duration: 0 }
           : { duration: 0.18, ease: [0.22, 1, 0.36, 1] as const }
       }
-      className="w-full"
+      className="w-full bg-[#FFFFFF]"
     >
-      <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
+      <h1 className="text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] text-[#111111]">
         Set up your clinic assistant
       </h1>
 
-      <p className="mt-1.5 text-sm text-[#555555]">
+      <p className="mt-1.5 text-sm leading-relaxed text-[#555555]">
         Tell Pulvaq about your dental clinic and where to send patient callback
         requests.
       </p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-5" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-6 sm:mt-7 space-y-5" noValidate>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
@@ -70,9 +70,11 @@ export default function StepInfo({
             <input
               id="business-name"
               type="text"
+              autoCapitalize="words"
+              autoComplete="organization"
               placeholder="e.g. Harbourview Dental Studio"
               {...register("businessName")}
-              className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-transparent px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
+              className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3.5 py-2.5 text-base sm:text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
             />
             {errors.businessName && (
               <p role="alert" className="mt-1.5 text-xs text-red-600">
@@ -91,9 +93,13 @@ export default function StepInfo({
             <input
               id="website-domain"
               type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="e.g. harbourviewdental.co.nz"
               {...register("websiteDomain")}
-              className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-transparent px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
+              className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3.5 py-2.5 text-base sm:text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
             />
             {errors.websiteDomain && (
               <p role="alert" className="mt-1.5 text-xs text-red-600">
@@ -113,9 +119,13 @@ export default function StepInfo({
           <input
             id="notification-email"
             type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="email"
             placeholder="reception@clinic.co.nz"
             {...register("notificationEmail")}
-            className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-transparent px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
+            className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3.5 py-2.5 text-base sm:text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors"
           />
           {errors.notificationEmail && (
             <p role="alert" className="mt-1.5 text-xs text-red-600">
@@ -134,9 +144,10 @@ export default function StepInfo({
           <textarea
             id="offer-summary"
             rows={4}
+            autoCapitalize="sentences"
             placeholder="Describe your dental treatments, emergency care, ACC/WINZ support, opening hours, or booking process so the assistant can answer patient questions..."
             {...register("offerSummary")}
-            className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-transparent px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors resize-none"
+            className="mt-2 w-full rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3.5 py-2.5 text-base sm:text-sm text-[#111111] placeholder:text-[#A3A3A3] focus:border-[#3B82F6] focus:outline-none transition-colors resize-y min-h-[110px]"
           />
           {errors.offerSummary && (
             <p role="alert" className="mt-1.5 text-xs text-red-600">
@@ -150,9 +161,15 @@ export default function StepInfo({
             type="submit"
             disabled={isSubmitting}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
-            className="w-full rounded-lg bg-[#3B82F6] text-white py-3 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] disabled:opacity-60 transition-all cursor-pointer"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#3B82F6] text-white py-3 px-4 text-sm font-medium shadow-[0_10px_25px_-5px_rgba(59,130,246,0.45)] hover:bg-[#2563EB] hover:shadow-[0_12px_28px_-5px_rgba(37,99,235,0.55)] disabled:opacity-60 transition-all cursor-pointer"
           >
-            {isSubmitting ? "Saving..." : "Continue"}
+            {isSubmitting && (
+              <span
+                className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                aria-hidden="true"
+              />
+            )}
+            <span>{isSubmitting ? "Saving..." : "Continue"}</span>
           </motion.button>
         </div>
       </form>
