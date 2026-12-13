@@ -96,26 +96,53 @@ async function updateWidgetRecord(
   identifiers: {
     widgetId?: string;
     subscriptionId?: string | null;
+    customerId?: string | null;
   }
-) {
-  const { widgetId, subscriptionId } = identifiers;
+): Promise<{ updatedCount: number; error: unknown | null }> {
+  const { widgetId, subscriptionId, customerId } = identifiers;
 
   if (widgetId) {
-    return await supabaseAdmin
+    const res = await supabaseAdmin
       .from("widgets")
       .update(payload)
-      .eq("id", widgetId);
+      .eq("id", widgetId)
+      .select("id");
+
+    if (res.error) return { updatedCount: 0, error: res.error };
+    if (res.data && res.data.length > 0) {
+      return { updatedCount: res.data.length, error: null };
+    }
   }
 
   if (subscriptionId) {
-    return await supabaseAdmin
+    const res = await supabaseAdmin
       .from("widgets")
       .update(payload)
-      .eq("paddle_subscription_id", subscriptionId);
+      .eq("paddle_subscription_id", subscriptionId)
+      .select("id");
+
+    if (res.error) return { updatedCount: 0, error: res.error };
+    if (res.data && res.data.length > 0) {
+      return { updatedCount: res.data.length, error: null };
+    }
+  }
+
+  if (customerId) {
+    const res = await supabaseAdmin
+      .from("widgets")
+      .update(payload)
+      .eq("paddle_customer_id", customerId)
+      .select("id");
+
+    if (res.error) return { updatedCount: 0, error: res.error };
+    if (res.data && res.data.length > 0) {
+      return { updatedCount: res.data.length, error: null };
+    }
   }
 
   return {
-    error: new Error("Missing target identifier (widgetId or subscriptionId)"),
+    updatedCount: 0,
+    error: null,
   };
 }
 
@@ -123,12 +150,6 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const signature = req.headers.get("paddle-signature");
-
-    console.log("PADDLE_DEBUG", {
-      hasSig: Boolean(signature),
-      hasSecret: Boolean(process.env.PADDLE_WEBHOOK_SECRET),
-      secretLen: process.env.PADDLE_WEBHOOK_SECRET?.length ?? 0,
-    });
 
     const isValid = verifyPaddleSignature(
       rawBody,
@@ -189,10 +210,15 @@ export async function POST(req: NextRequest) {
         ...(subscriptionId ? { paddle_subscription_id: subscriptionId } : {}),
       };
 
-      const { error } = await updateWidgetRecord(supabaseAdmin, upgradePayload, {
-        widgetId,
-        subscriptionId,
-      });
+      const { updatedCount, error } = await updateWidgetRecord(
+        supabaseAdmin,
+        upgradePayload,
+        {
+          widgetId,
+          subscriptionId,
+          customerId,
+        }
+      );
 
       if (error) {
         console.error("Supabase upgrade update failed:", error);
@@ -200,6 +226,15 @@ export async function POST(req: NextRequest) {
           { error: "Database update failed" },
           { status: 500 }
         );
+      }
+
+      if (updatedCount === 0) {
+        console.warn("Paddle upgrade event did not match any widget:", {
+          eventType,
+          widgetId,
+          subscriptionId,
+          customerId,
+        });
       }
     }
 
@@ -213,12 +248,13 @@ export async function POST(req: NextRequest) {
         last_alert_level: 0,
       };
 
-      const { error } = await updateWidgetRecord(
+      const { updatedCount, error } = await updateWidgetRecord(
         supabaseAdmin,
         downgradePayload,
         {
           widgetId,
           subscriptionId,
+          customerId,
         }
       );
 
@@ -228,6 +264,15 @@ export async function POST(req: NextRequest) {
           { error: "Database update failed" },
           { status: 500 }
         );
+      }
+
+      if (updatedCount === 0) {
+        console.warn("Paddle downgrade event did not match any widget:", {
+          eventType,
+          widgetId,
+          subscriptionId,
+          customerId,
+        });
       }
     }
 
