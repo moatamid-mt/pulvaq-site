@@ -136,6 +136,7 @@ export default function StepCode({
   const handleBackClick = async () => {
     if (isGoingBack || isOpeningCheckout || !onBack) return;
     setIsGoingBack(true);
+    await new Promise((resolve) => setTimeout(resolve, 220));
     try {
       await onBack();
     } finally {
@@ -265,7 +266,7 @@ export default function StepCode({
                 aria-hidden="true"
               />
             )}
-            <span>{isGoingBack ? "Going back..." : "Back"}</span>
+            <span>Back</span>
           </button>
 
           <motion.button
