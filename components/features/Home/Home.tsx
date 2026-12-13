@@ -16,7 +16,11 @@ function AuthActionButton({
   return (
     <>
       <Show when="signed-out">
-        <SignInButton mode="modal" fallbackRedirectUrl="/Setup">
+        <SignInButton
+          mode="modal"
+          forceRedirectUrl="/Setup"
+          signUpForceRedirectUrl="/Setup"
+        >
           <button type="button" className={className}>
             {label}
           </button>
