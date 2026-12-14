@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { createClient } from "@supabase/supabase-js";
+import nodemailer from "nodemailer";
 
 export interface ChatMessageItem {
   role: "user" | "assistant";
@@ -233,47 +234,164 @@ Return ONLY valid JSON matching this structure:
 Set "lead.hasLead" to true ONLY when the visitor provides a real email address or phone number with clear intent for follow-up.`;
 }
 
-async function sendResendEmail(params: {
+// ============================================================================
+// RESEND EMAIL IMPLEMENTATION (COMMENTED FOR LATER USE)
+// ============================================================================
+// async function sendResendEmail(params: {
+//   to: string;
+//   subject: string;
+//   text: string;
+// }): Promise<boolean> {
+//   const resendApiKey = process.env.RESEND_API_KEY;
+//   const fromEmail = process.env.RESEND_FROM_EMAIL;
+//
+//   if (!resendApiKey || !fromEmail || !params.to) {
+//     console.error("Resend missing env or recipient:", {
+//       hasKey: Boolean(resendApiKey),
+//       hasFrom: Boolean(fromEmail),
+//       hasTo: Boolean(params.to),
+//     });
+//     return false;
+//   }
+//
+//   const res = await fetch("https://api.resend.com/emails", {
+//     method: "POST",
+//     headers: {
+//       Authorization: `Bearer ${resendApiKey}`,
+//       "Content-Type": "application/json",
+//     },
+//     body: JSON.stringify({
+//       from: fromEmail,
+//       to: [params.to],
+//       subject: params.subject,
+//       text: params.text,
+//     }),
+//   });
+//
+//   if (!res.ok) {
+//     const errBody = await res.text();
+//     console.error("Resend error:", res.status, errBody);
+//     return false;
+//   }
+//
+//   return true;
+// }
+//
+// async function sendLeadViaResend(params: {
+//   to: string;
+//   businessName: string;
+//   lead: ExtractedLead;
+//   messages: ChatMessageItem[];
+// }): Promise<boolean> {
+//   const transcript = params.messages
+//     .slice(-10)
+//     .map(
+//       (msg) =>
+//         `${msg.role === "user" ? "Visitor" : "Assistant"}: ${msg.content.replace(/[\r\n]+/g, " ")}`
+//     )
+//     .join("\n");
+//
+//   const emailText = [
+//     `New interested visitor for ${params.businessName}`,
+//     `Name: ${(params.lead.name?.trim() || "Not provided").slice(0, 120)}`,
+//     `Contact: ${(params.lead.contact?.trim() || "Not provided").slice(0, 160)}`,
+//     `Summary: ${(params.lead.summary?.trim() || "Interested in the offer").slice(0, 300)}`,
+//     "",
+//     "Recent Conversation:",
+//     transcript,
+//   ].join("\n");
+//
+//   return sendResendEmail({
+//     to: params.to,
+//     subject: `New Lead — ${params.businessName}`,
+//     text: emailText,
+//   });
+// }
+//
+// async function sendUsageAlertViaResend(params: {
+//   to: string;
+//   businessName: string;
+//   level: 80 | 100;
+//   used: number;
+//   limit: number;
+//   month: string;
+// }): Promise<boolean> {
+//   const subject =
+//     params.level === 100
+//       ? `Monthly Limit Reached (100%) — ${params.businessName}`
+//       : `80% of Monthly Limit Used — ${params.businessName}`;
+//
+//   const text =
+//     params.level === 100
+//       ? [
+//           `Your widget "${params.businessName}" has reached 100% of its monthly conversation limit (${params.used}/${params.limit}) for ${params.month}.`,
+//           "New conversations are paused until next month or until you upgrade to Pulvaq Pro.",
+//         ].join("\n")
+//       : [
+//           `Your widget "${params.businessName}" has reached ${params.used} of ${params.limit} monthly conversations for ${params.month}.`,
+//           "Consider upgrading to Pulvaq Pro to avoid interruption.",
+//         ].join("\n");
+//
+//   return sendResendEmail({
+//     to: params.to,
+//     subject,
+//     text,
+//   });
+// }
+// ============================================================================
+
+// ============================================================================
+// GMAIL SMTP IMPLEMENTATION (ACTIVE FOR MVP)
+// ============================================================================
+function getSmtpTransporter() {
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.replace(/\s+/g, "");
+
+  if (!smtpUser || !smtpPass) {
+    return null;
+  }
+
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: smtpUser,
+      pass: smtpPass,
+    },
+  });
+}
+
+async function sendSmtpEmail(params: {
   to: string;
   subject: string;
   text: string;
 }): Promise<boolean> {
-  const resendApiKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const transporter = getSmtpTransporter();
 
-  if (!resendApiKey || !fromEmail || !params.to) {
-    console.error("Resend missing env or recipient:", {
-      hasKey: Boolean(resendApiKey),
-      hasFrom: Boolean(fromEmail),
+  if (!transporter || !smtpUser || !params.to) {
+    console.error("SMTP missing env or recipient:", {
+      hasUser: Boolean(smtpUser),
+      hasPass: Boolean(process.env.SMTP_PASS),
       hasTo: Boolean(params.to),
     });
     return false;
   }
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [params.to],
+  try {
+    await transporter.sendMail({
+      from: `"Pulvaq" <${smtpUser}>`,
+      to: params.to,
       subject: params.subject,
       text: params.text,
-    }),
-  });
-
-  if (!res.ok) {
-    const errBody = await res.text();
-    console.error("Resend error:", res.status, errBody);
+    });
+    return true;
+  } catch (err) {
+    console.error("SMTP send error:", err);
     return false;
   }
-
-  return true;
 }
 
-async function sendLeadViaResend(params: {
+async function sendLeadViaSmtp(params: {
   to: string;
   businessName: string;
   lead: ExtractedLead;
@@ -297,14 +415,14 @@ async function sendLeadViaResend(params: {
     transcript,
   ].join("\n");
 
-  return sendResendEmail({
+  return sendSmtpEmail({
     to: params.to,
     subject: `New Lead — ${params.businessName}`,
     text: emailText,
   });
 }
 
-async function sendUsageAlertViaResend(params: {
+async function sendUsageAlertViaSmtp(params: {
   to: string;
   businessName: string;
   level: 80 | 100;
@@ -328,12 +446,13 @@ async function sendUsageAlertViaResend(params: {
           "Consider upgrading to Pulvaq Pro to avoid interruption.",
         ].join("\n");
 
-  return sendResendEmail({
+  return sendSmtpEmail({
     to: params.to,
     subject,
     text,
   });
 }
+// ============================================================================
 
 export async function POST(req: Request) {
   const reqHost = getRequestHost(req);
@@ -531,7 +650,8 @@ export async function POST(req: Request) {
       if (isNewConversation) {
         if (currentUsed >= monthlyLimit) {
           if (recipientEmail && lastAlertLevel < 100) {
-            await sendUsageAlertViaResend({
+            // await sendUsageAlertViaResend({ ... })
+            await sendUsageAlertViaSmtp({
               to: recipientEmail,
               businessName,
               level: 100,
@@ -647,7 +767,8 @@ export async function POST(req: Request) {
       }
 
       if (alertToSend && recipientEmail) {
-        await sendUsageAlertViaResend({
+        // await sendUsageAlertViaResend({ ... })
+        await sendUsageAlertViaSmtp({
           to: recipientEmail,
           businessName,
           level: alertToSend,
@@ -675,7 +796,8 @@ export async function POST(req: Request) {
       recipientEmail &&
       isValidLeadContact(lead.contact)
     ) {
-      leadSent = await sendLeadViaResend({
+      // leadSent = await sendLeadViaResend({ ... })
+      leadSent = await sendLeadViaSmtp({
         to: recipientEmail,
         businessName,
         lead,
