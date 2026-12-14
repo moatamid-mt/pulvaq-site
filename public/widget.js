@@ -79,6 +79,10 @@
     typingText = "";
   }
 
+  function isEmptyWelcomeState() {
+    return !chatPaused && messages.length === 0 && !isTyping;
+  }
+
   var styles = document.createElement("style");
   styles.textContent = `
     :host {
@@ -139,8 +143,9 @@
       flex-shrink: 0;
     }
     .pv-title {
-      font-size: 14px;
-      font-weight: 400;
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
       margin: 0;
       color: #111111;
     }
@@ -149,21 +154,9 @@
       align-items: center;
       gap: 8px;
     }
-    .pv-reset {
-      background: none;
-      border: none;
-      font-size: 11px;
-      color: #777777;
-      cursor: pointer;
-      display: none;
-      padding: 2px 4px;
-    }
-    .pv-reset:hover {
-      color: #111111;
-    }
     .pv-close {
-      width: 28px;
-      height: 28px;
+      width: 34px;
+      height: 34px;
       border-radius: 999px;
       border: none;
       background: transparent;
@@ -189,6 +182,12 @@
       scrollbar-width: thin;
       scrollbar-color: rgba(0, 0, 0, 0.16) transparent;
     }
+    .pv-body.welcome-mode {
+      overflow-y: visible;
+      justify-content: center;
+      padding: 12px 0;
+      gap: 0;
+    }
     .pv-body::-webkit-scrollbar {
       width: 6px;
     }
@@ -203,15 +202,24 @@
       background: rgba(0, 0, 0, 0.25);
     }
     .pv-welcome {
-      margin: auto 0;
-      padding: 0 12px;
-      text-align: center;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 8px 0;
     }
-    .pv-welcome p {
-      font-size: 15px;
-      line-height: 1.6;
+    .pv-welcome-title {
+      font-size: 21px;
+      font-weight: 500;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
       margin: 0;
+      text-align: center;
       color: #111111;
+    }
+    .pv-welcome-form {
+      width: 100%;
     }
     .pv-paused-wrap {
       flex: 1;
@@ -297,17 +305,28 @@
     .pv-footer {
       padding-top: 8px;
       flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pv-footer.welcome-mode {
+      padding-top: 0;
+      gap: 6px;
     }
     .pv-form {
+      width: 100%;
       display: flex;
       align-items: center;
       border-radius: 999px;
-      border: 1px solid #e5e7eb;
+      border: 1px solid #eef0f4;
       background: #ffffff;
+      box-shadow: 0 8px 22px -6px rgba(15, 23, 42, 0.08);
       padding: 6px 6px 6px 16px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .pv-form:focus-within {
       border-color: #cbd5e1;
+      box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.11);
     }
     .pv-input {
       flex: 1;
@@ -315,7 +334,7 @@
       border: none;
       outline: none;
       background: transparent;
-      font-size: 12.5px;
+      font-size: 12px;
       font-family: inherit;
       color: #111111;
     }
@@ -324,8 +343,8 @@
     }
     .pv-send {
       margin-left: 8px;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       flex-shrink: 0;
       border-radius: 999px;
       border: none;
@@ -333,30 +352,52 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
-    .pv-send.disabled {
+    .pv-send.disabled,
+    .pv-send:disabled {
       opacity: 0.45;
+      pointer-events: none;
       cursor: default;
     }
-    .pv-send:not(.disabled) {
+    .pv-send:not(.disabled):not(:disabled) {
+      opacity: 1;
+      pointer-events: auto;
       cursor: pointer;
     }
-    .pv-send:not(.disabled):hover {
-      opacity: 0.9;
+    .pv-send:not(.disabled):not(:disabled):hover {
+      opacity: 0.92;
     }
     .pv-brand {
       text-align: center;
       font-size: 11px;
-      color: #888888;
-      margin: 10px 0 0;
+      color: #8b9098;
+      margin: 4px 0 0;
     }
     .pv-brand.hidden {
       display: none;
     }
     .pv-brand strong {
       font-weight: 500;
-      color: #666666;
+      color: #6b7280;
+    }
+    .pv-legal {
+      text-align: center;
+      font-size: 10px;
+      line-height: 1.4;
+      color: #b0b5bd;
+      margin: 2px 0 0;
+    }
+    .pv-legal.hidden {
+      display: none;
+    }
+    .pv-legal a {
+      color: #9ca3af;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .pv-legal a:hover {
+      color: #6b7280;
     }
     .pv-launcher {
       width: 56px;
@@ -401,8 +442,11 @@
       .pv-modal.open {
         transform: translateY(0) scale(1);
       }
+      .pv-welcome-title {
+        font-size: 22px;
+      }
       .pv-input {
-        font-size: 16px;
+        font-size: 15px;
       }
     }
 
@@ -422,9 +466,8 @@
       <div class="pv-header">
         <p class="pv-title"></p>
         <div class="pv-actions">
-          <button type="button" class="pv-reset">Reset</button>
           <button type="button" class="pv-close" aria-label="Close chat window">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -433,14 +476,16 @@
       <div class="pv-body"></div>
       <div class="pv-footer">
         <form class="pv-form">
-          <input type="text" class="pv-input" placeholder="Ask or request a callback..." />
+          <input type="text" class="pv-input" placeholder="Type your message..." />
           <button type="submit" class="pv-send disabled" aria-label="Send message" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M3.4 20.4L21.85 12.48C22.25 12.31 22.25 11.74 21.85 11.57L3.4 3.65C3.07 3.51 2.71 3.75 2.71 4.11L2.7 9.5C2.7 9.75 2.89 9.97 3.14 10L15.5 11.5C15.78 11.53 15.78 11.95 15.5 11.98L3.14 13.48C2.89 13.51 2.7 13.73 2.7 13.98L2.71 19.94C2.71 20.3 3.07 20.54 3.4 20.4Z"/>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19V5" />
+              <path d="M5 12l7-7 7 7" />
             </svg>
           </button>
         </form>
         <p class="pv-brand">Powered by <strong>Pulvaq</strong></p>
+        <p class="pv-legal">By chatting, you agree to our <a href="${apiBase}/Privacy" target="_blank" rel="noopener noreferrer">Privacy</a> &amp; <a href="${apiBase}/Terms" target="_blank" rel="noopener noreferrer">Terms</a>.</p>
       </div>
     </div>
     <button type="button" class="pv-launcher" aria-label="Open patient chat">
@@ -455,18 +500,71 @@
 
   var modalEl = wrap.querySelector(".pv-modal");
   var titleEl = wrap.querySelector(".pv-title");
-  var resetBtn = wrap.querySelector(".pv-reset");
   var closeBtn = wrap.querySelector(".pv-close");
   var bodyEl = wrap.querySelector(".pv-body");
+  var footerEl = wrap.querySelector(".pv-footer");
   var formEl = wrap.querySelector(".pv-form");
   var inputEl = wrap.querySelector(".pv-input");
   var sendBtn = wrap.querySelector(".pv-send");
   var brandEl = wrap.querySelector(".pv-brand");
+  var legalEl = wrap.querySelector(".pv-legal");
   var launcherBtn = wrap.querySelector(".pv-launcher");
+
+  var welcomeBox = document.createElement("div");
+  welcomeBox.className = "pv-welcome";
+
+  var welcomeTitle = document.createElement("p");
+  welcomeTitle.className = "pv-welcome-title";
+  welcomeTitle.textContent = "How can we help?";
+
+  var welcomeFormSlot = document.createElement("div");
+  welcomeFormSlot.className = "pv-welcome-form";
+
+  welcomeBox.appendChild(welcomeTitle);
+  welcomeBox.appendChild(welcomeFormSlot);
 
   titleEl.textContent = businessName;
   sendBtn.style.backgroundColor = buttonColor;
   launcherBtn.style.backgroundColor = buttonColor;
+
+  function syncLegalNotice() {
+    if (!legalEl) return;
+    if (isEmptyWelcomeState()) {
+      legalEl.classList.remove("hidden");
+    } else {
+      legalEl.classList.add("hidden");
+    }
+  }
+
+  function placeComposer() {
+    var welcome = isEmptyWelcomeState();
+    if (welcome) {
+      bodyEl.classList.add("welcome-mode");
+      footerEl.classList.add("welcome-mode");
+      if (formEl.parentNode !== welcomeFormSlot) {
+        welcomeFormSlot.appendChild(formEl);
+      }
+      if (brandEl && brandEl.parentNode !== welcomeBox) {
+        welcomeBox.appendChild(brandEl);
+      }
+      if (legalEl && legalEl.parentNode !== footerEl) {
+        footerEl.appendChild(legalEl);
+      }
+    } else {
+      bodyEl.classList.remove("welcome-mode");
+      footerEl.classList.remove("welcome-mode");
+      if (brandEl && brandEl.parentNode !== footerEl) {
+        footerEl.appendChild(brandEl);
+      }
+      if (formEl.parentNode !== footerEl) {
+        footerEl.insertBefore(formEl, brandEl || null);
+      }
+      if (legalEl && legalEl.parentNode !== footerEl) {
+        footerEl.appendChild(legalEl);
+      }
+    }
+    syncLegalNotice();
+  }
 
   function syncBranding() {
     if (!brandEl) return;
@@ -565,9 +663,8 @@
   }
 
   function renderBody(errorText) {
+    placeComposer();
     bodyEl.innerHTML = "";
-    resetBtn.style.display =
-      !chatPaused && !isTyping && messages.length > 0 ? "inline-block" : "none";
     formEl.style.display = chatPaused ? "none" : "flex";
     syncBranding();
 
@@ -586,12 +683,8 @@
       return;
     }
 
-    if (messages.length === 0 && !isTyping) {
-      var welcome = document.createElement("div");
-      welcome.className = "pv-welcome";
-      welcome.innerHTML =
-        "<p>How can we help your smile today?<br />Ask a question or share your details for a call back.</p>";
-      bodyEl.appendChild(welcome);
+    if (isEmptyWelcomeState()) {
+      bodyEl.appendChild(welcomeBox);
       syncSendButton();
       return;
     }
@@ -680,6 +773,7 @@
     stopTypingAnimation();
     isSending = true;
     inputEl.value = "";
+    syncSendButton();
     messages.push({ role: "user", content: text });
     saveState();
     renderBody();
@@ -753,16 +847,6 @@
     isOpen = false;
     modalEl.classList.remove("open");
     syncBodyLock();
-  });
-
-  resetBtn.addEventListener("click", function () {
-    if (isTyping) return;
-    stopTypingAnimation();
-    messages = [];
-    leadSent = false;
-    inputEl.value = "";
-    saveState();
-    renderBody();
   });
 
   inputEl.addEventListener("input", syncSendButton);

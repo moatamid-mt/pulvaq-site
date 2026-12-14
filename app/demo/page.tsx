@@ -96,7 +96,7 @@ export default function DentalDemoPage() {
         <Script
           src="/widget.js"
           data-widget-id={activeWidgetId}
-          data-site="fdss"
+          data-site="Harbor Dental Studio"
           data-color="#5B6CFF"
           data-position="bottom-right"
           strategy="afterInteractive"
