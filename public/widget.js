@@ -88,9 +88,17 @@
     :host {
       all: initial;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     *, *::before, *::after {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, a, input {
+      outline: none;
+    }
+    button:focus, a:focus {
+      outline: none;
     }
     .pv-wrap {
       position: fixed;
