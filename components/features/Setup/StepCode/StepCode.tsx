@@ -5,7 +5,6 @@ import { useUser } from "@clerk/nextjs";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import UpgradeToProCard from "./UpgradeToProCard";
 
 export interface StepCodePreviewConfig {
   widgetId?: string;
@@ -24,14 +23,12 @@ interface StepCodeProps {
 
 export default function StepCode({
   config,
-  isPro = false,
   onBack,
   onFinish,
 }: StepCodeProps) {
   const [copied, setCopied] = useState(false);
   const [isGoingBack, setIsGoingBack] = useState(false);
   const [isOpeningCheckout, setIsOpeningCheckout] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const paddleRef = useRef<Paddle | null>(null);
   const shouldReduceMotion = useReducedMotion();
   const { user } = useUser();
@@ -44,8 +41,6 @@ export default function StepCode({
         : "sandbox";
 
     if (!clientToken) {
-      console.warn("[Paddle] Missing NEXT_PUBLIC_PADDLE_CLIENT_TOKEN");
-      setCheckoutError("Missing NEXT_PUBLIC_PADDLE_CLIENT_TOKEN in .env.local");
       return;
     }
 
@@ -53,15 +48,7 @@ export default function StepCode({
       environment: env,
       token: clientToken,
       eventCallback: (event) => {
-        console.log("[Paddle Event]", event.name, event);
-        if (event.name === "checkout.error") {
-          const detail =
-            (event.data as { error?: { detail?: string } } | undefined)?.error
-              ?.detail || "Paddle checkout error (check Console)";
-          setCheckoutError(detail);
-          setIsOpeningCheckout(false);
-        }
-        if (event.name === "checkout.closed") {
+        if (event.name === "checkout.error" || event.name === "checkout.closed") {
           setIsOpeningCheckout(false);
         }
       },
@@ -69,19 +56,10 @@ export default function StepCode({
       .then((instance) => {
         if (instance) {
           paddleRef.current = instance;
-          console.log(`[Paddle] Initialized successfully (${env})`);
-        } else {
-          console.error("[Paddle] initializePaddle returned undefined");
-          setCheckoutError(
-            "Paddle failed to initialize (returned empty instance)."
-          );
         }
       })
-      .catch((err) => {
-        console.error("[Paddle] Failed to initialize:", err);
-        setCheckoutError(
-          err instanceof Error ? err.message : "Failed to initialize Paddle."
-        );
+      .catch(() => {
+        // معطل مؤقتاً أثناء الإطلاق الأول
       });
   }, []);
 
@@ -152,56 +130,9 @@ export default function StepCode({
     onFinish?.();
   };
 
-  const handleUpgradeClick = () => {
-    setCheckoutError(null);
-    const priceId = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID?.trim();
-
-    if (!priceId) {
-      console.warn("[Paddle] Missing NEXT_PUBLIC_PADDLE_PRO_PRICE_ID");
-      setCheckoutError("Missing NEXT_PUBLIC_PADDLE_PRO_PRICE_ID in .env.local");
-      return;
-    }
-
-    if (!paddleRef.current) {
-      console.warn("[Paddle] paddleRef.current is null (not initialized yet)");
-      setCheckoutError("Paddle is not initialized yet. Check token & Console.");
-      return;
-    }
-
-    const trimmedWidgetId = config?.widgetId?.trim();
-    const trimmedUserId = user?.id?.trim();
-
-    if (!trimmedWidgetId) {
-      setCheckoutError(
-        "Please save your clinic widget configuration first so we can link the upgrade to the right widget."
-      );
-      return;
-    }
-
-    const customerEmail = user?.primaryEmailAddress?.emailAddress;
-
-    setIsOpeningCheckout(true);
-    try {
-      paddleRef.current.Checkout.open({
-        items: [{ priceId, quantity: 1 }],
-        ...(customerEmail ? { customer: { email: customerEmail } } : {}),
-        customData: {
-          ...(trimmedUserId ? { userId: trimmedUserId } : {}),
-          widgetId: trimmedWidgetId,
-        },
-        settings: {
-          displayMode: "overlay",
-          theme: "light",
-        },
-      });
-    } catch (err) {
-      console.error("[Paddle] Checkout.open threw an error:", err);
-      setCheckoutError(
-        err instanceof Error ? err.message : "Failed to open Paddle checkout."
-      );
-      setIsOpeningCheckout(false);
-    }
-  };
+  // محفوظ للرجوع إليه لاحقاً عند تفعيل الاشتراك المدفوع
+  void user;
+  void paddleRef;
 
   return (
     <motion.section
@@ -279,50 +210,6 @@ export default function StepCode({
             Done
           </motion.button>
         </div>
-
-        {/* بطاقة الاشتراك والإدارة */}
-        {isPro ? (
-          <UpgradeToProCard
-            isPro={true}
-            userId={user?.id}
-            widgetId={config?.widgetId}
-            customerEmail={user?.primaryEmailAddress?.emailAddress}
-          />
-        ) : (
-          <div className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-[#111111]">
-                  Upgrade to Pro
-                </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-[#555555]">
-                  Higher monthly patient inquiries &amp; callback alerts.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleUpgradeClick}
-                disabled={isOpeningCheckout || isGoingBack}
-                className="w-full sm:w-auto min-h-[40px] shrink-0 inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-2 text-xs font-medium text-[#111111] hover:border-[#3B82F6] hover:bg-[#EFF6FF] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isOpeningCheckout && (
-                  <span
-                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-[#3B82F6]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{isOpeningCheckout ? "Opening..." : "Upgrade to Pro"}</span>
-              </button>
-            </div>
-
-            {checkoutError && (
-              <p role="alert" className="mt-2.5 text-xs text-red-600">
-                {checkoutError}
-              </p>
-            )}
-          </div>
-        )}
       </div>
     </motion.section>
   );
