@@ -26,11 +26,6 @@ export interface ChatModalProps {
   onSubmitInquiry?: (payload: ChatModalInquiry) => Promise<void> | void;
 }
 
-const DEFAULT_QUICK_ACTIONS = [
-  "Ask about services",
-  "Request a callback",
-];
-
 export default function ChatModal({
   isOpen,
   onClose,
@@ -50,6 +45,7 @@ export default function ChatModal({
   const storageKey = `pulvaq_chat_messages_${widgetId || businessName || "default"}`;
   const isEmptyMessage = message.trim().length === 0;
   const isSubmitDisabled = isSending || isEmptyMessage;
+  const isEmptyWelcomeState = messages.length === 0;
 
   useEffect(() => {
     setHasHydrated(false);
@@ -147,17 +143,58 @@ export default function ChatModal({
     }
   };
 
-  const handleReset = () => {
-    setMessage("");
-    setMessages([]);
-    setErrorText(null);
-    setLeadSent(false);
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {
-      // تجاهل
-    }
-  };
+  const composerForm = (
+    <form onSubmit={handleSend} className="w-full">
+      <div className="flex w-full items-center rounded-full border border-[#EEF0F4] bg-white py-[6px] pl-4 pr-[6px] shadow-[0_8px_22px_-6px_rgba(15,23,42,0.08)] transition-[border-color,box-shadow] duration-150 focus-within:border-[#CBD5E1] focus-within:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.11)]">
+        <input
+          type="text"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
+          placeholder="Type your message..."
+          className="min-w-0 flex-1 border-none bg-transparent text-[15px] sm:text-[12px] text-[#111111] placeholder:text-[#9CA3AF] focus:outline-none"
+        />
+
+        <button
+          type="submit"
+          disabled={isSubmitDisabled}
+          aria-label="Send message"
+          style={{ backgroundColor: buttonColor }}
+          className={`ml-2 flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border-none text-white transition-opacity duration-150 ${
+            isSubmitDisabled
+              ? "pointer-events-none cursor-default opacity-45"
+              : "cursor-pointer opacity-100 hover:opacity-[0.92]"
+          }`}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 19V5" />
+            <path d="M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      </div>
+    </form>
+  );
+
+  const poweredByBrand = (
+    <p className="mt-1 text-center text-[11px] text-[#8B9098]">
+      Powered by <strong className="font-medium text-[#6B7280]">Pulvaq</strong>
+    </p>
+  );
 
   return (
     <AnimatePresence>
@@ -196,156 +233,131 @@ export default function ChatModal({
                 }
           }
           role="dialog"
-          aria-label={`${businessName} chat window`}
-          className="flex min-h-[560px] max-h-[calc(100vh-5.75rem)] w-[min(360px,calc(100vw-2rem))] flex-col justify-between rounded-[24px] border border-[#F1F5F9] bg-white px-5 pt-[18px] pb-[14px] text-[#111111] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.14)] sm:max-h-[720px]"
+          aria-label="Patient chat window"
+          className="fixed inset-0 z-50 flex h-[100dvh] w-[100vw] max-w-none flex-col justify-between rounded-none border-0 bg-white px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(14px,env(safe-area-inset-bottom))] text-[#111111] shadow-none sm:static sm:inset-auto sm:z-auto sm:h-auto sm:min-h-[560px] sm:max-h-[min(720px,calc(100vh-92px))] sm:w-[360px] sm:rounded-[24px] sm:border sm:border-[#F1F5F9] sm:px-5 sm:pt-[18px] sm:pb-[14px] sm:shadow-[0_20px_50px_-12px_rgba(15,23,42,0.14)]"
         >
           {/* الهيدر العلوي */}
-          <div className="flex items-center justify-between pb-2.5">
-            <span className="text-[14px] font-normal text-[#111111]">
+          <div className="flex shrink-0 items-center justify-between pb-[10px]">
+            <p className="m-0 text-[14px] font-medium tracking-[-0.01em] text-[#374151]">
               {businessName}
-            </span>
+            </p>
 
             <div className="flex items-center gap-2">
-              {messages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="cursor-pointer px-1 py-0.5 text-[11px] text-[#777777] transition-colors hover:text-[#111111]"
-                >
-                  Reset
-                </button>
-              )}
-
               {onClose && (
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close chat window"
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#555555] transition-colors hover:bg-[#F8FAFC] hover:text-[#111111]"
+                  aria-label="Minimize chat window"
+                  className="flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[#555555] transition-colors hover:bg-[#F8FAFC] hover:text-[#111111]"
                 >
                   <svg
+                    width="20"
+                    height="20"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="1.8"
-                    className="h-4 w-4"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                     aria-hidden="true"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
+                    <path d="M6 9l6 6 6-6" />
                   </svg>
                 </button>
               )}
             </div>
           </div>
 
-          {/* منطقة الرسائل */}
+          {/* منطقة المحتوى والرسائل */}
           <div
-            className="
-              pulvaq-scroll flex flex-1 flex-col gap-3 overflow-y-auto py-3 pr-1
-              [&::-webkit-scrollbar]:w-1.5
-              [&::-webkit-scrollbar-track]:bg-transparent
-              [&::-webkit-scrollbar-thumb]:rounded-full
-              [&::-webkit-scrollbar-thumb]:bg-black/15
-              hover:[&::-webkit-scrollbar-thumb]:bg-black/25
-            "
+            className={`pulvaq-scroll flex min-h-0 flex-1 flex-col ${
+              isEmptyWelcomeState
+                ? "justify-center overflow-y-visible py-3 gap-0"
+                : "overflow-y-auto py-3 pr-1 gap-3"
+            } [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 hover:[&::-webkit-scrollbar-thumb]:bg-black/25`}
           >
-            {messages.length === 0 ? (
-              <div className="my-auto px-3 text-center">
-                <p className="text-[15px] leading-[1.6] text-[#111111]">
+            {isEmptyWelcomeState ? (
+              <div className="flex w-full flex-col items-center gap-5 py-2">
+                <p className="m-0 text-center text-[22px] sm:text-[21px] font-medium leading-[1.35] tracking-[-0.015em] text-[#111111]">
                   How can we help?
-                  <br />
-                  Share your request and we&apos;ll arrange a call back.
                 </p>
+                <div className="w-full">{composerForm}</div>
+                {poweredByBrand}
               </div>
             ) : (
-              <div className="space-y-3">
+              <>
                 {messages.map((msg, idx) => (
                   <div
                     key={`${msg.role}-${idx}`}
-                    className={`flex ${
+                    className={`flex w-full ${
                       msg.role === "user" ? "justify-end" : "justify-start"
                     }`}
                   >
                     {msg.role === "user" ? (
-                      <div className="max-w-[85%] rounded-[16px] bg-[#F3F4F6] px-[14px] py-[10px] text-[14.5px] leading-[1.55] whitespace-pre-wrap break-words text-[#111111]">
+                      <div className="max-w-[85%] rounded-[16px] bg-[#F3F4F6] px-4 py-[11px] text-[15.5px] leading-[1.55] whitespace-pre-wrap break-words text-[#111111]">
                         {msg.content}
                       </div>
                     ) : (
-                      <div className="max-w-[85%] rounded-[16px] py-[10px] pl-0.5 pr-2 text-[14.5px] leading-[1.55] whitespace-pre-wrap break-words text-[#111111]">
+                      <div className="w-[97%] max-w-[97%] rounded-[16px] bg-transparent py-[10px] pl-[2px] pr-1 text-[15px] leading-[1.6] whitespace-pre-wrap break-words text-[#111111]">
                         {msg.content}
                       </div>
                     )}
                   </div>
                 ))}
-              </div>
-            )}
 
-            {isSending && (
-              <p className="text-[12px] text-[#777777]">Thinking...</p>
-            )}
+                {isSending && (
+                  <p className="m-0 text-[12px] text-[#777777]">Thinking...</p>
+                )}
 
-            {leadSent && (
-              <p className="text-[11px] text-[#15803D]">
-                Details sent to {businessName}&apos;s email.
-              </p>
-            )}
+                {leadSent && (
+                  <p className="m-0 text-[11px] text-[#15803D]">
+                    Callback request sent to {businessName}.
+                  </p>
+                )}
 
-            {errorText && (
-              <p role="alert" className="text-[12px] text-red-600">
-                {errorText}
-              </p>
+                {errorText && (
+                  <p role="alert" className="m-0 text-[12px] text-[#DC2626]">
+                    {errorText}
+                  </p>
+                )}
+              </>
             )}
           </div>
 
-          {/* حقل الإدخال والفوتر */}
-          <div className="pt-2 space-y-2.5">
-            <form onSubmit={handleSend}>
-              <div className="flex items-center rounded-full border border-[#E5E7EB] bg-white py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-[#CBD5E1]">
-                <input
-                  type="text"
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  placeholder="Ask or request a callback..."
-                  className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[#111111] placeholder:text-[#9CA3AF] focus:outline-none"
-                />
-
-                <button
-                  type="submit"
-                  disabled={isSubmitDisabled}
-                  aria-label="Send message"
-                  style={{ backgroundColor: buttonColor }}
-                  className={`ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition-opacity ${
-                    isSubmitDisabled
-                      ? "cursor-default opacity-45"
-                      : "cursor-pointer hover:opacity-90"
-                  }`}
+          {/* الفوتر السفلي */}
+          <div
+            className={`flex shrink-0 flex-col ${
+              isEmptyWelcomeState ? "pt-0 gap-[6px]" : "pt-2 gap-2"
+            }`}
+          >
+            {isEmptyWelcomeState ? (
+              <p className="mt-[2px] text-center text-[10px] leading-[1.4] text-[#B0B5BD]">
+                By chatting, you agree to our{" "}
+                <a
+                  href="/Privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#9CA3AF] underline underline-offset-2 hover:text-[#6B7280]"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="h-3.5 w-3.5 translate-x-[0.5px]"
-                    aria-hidden="true"
-                  >
-                    <path d="M3.4 20.4L21.85 12.48C22.25 12.31 22.25 11.74 21.85 11.57L3.4 3.65C3.07 3.51 2.71 3.75 2.71 4.11L2.7 9.5C2.7 9.75 2.89 9.97 3.14 10L15.5 11.5C15.78 11.53 15.78 11.95 15.5 11.98L3.14 13.48C2.89 13.51 2.7 13.73 2.7 13.98L2.71 19.94C2.71 20.3 3.07 20.54 3.4 20.4Z" />
-                  </svg>
-                </button>
-              </div>
-            </form>
-
-            <p className="pt-0.5 text-center text-[11px] text-[#888888]">
-              Powered by{" "}
-              <span className="font-medium text-[#666666]">Pulvaq</span>
-            </p>
+                  Privacy
+                </a>{" "}
+                &amp;{" "}
+                <a
+                  href="/Terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#9CA3AF] underline underline-offset-2 hover:text-[#6B7280]"
+                >
+                  Terms
+                </a>
+                .
+              </p>
+            ) : (
+              <>
+                {composerForm}
+                {poweredByBrand}
+              </>
+            )}
           </div>
         </motion.div>
       )}

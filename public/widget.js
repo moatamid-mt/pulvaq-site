@@ -151,11 +151,11 @@
       flex-shrink: 0;
     }
     .pv-title {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 500;
       letter-spacing: -0.01em;
       margin: 0;
-      color: #111111;
+      color: #374151;
     }
     .pv-actions {
       display: flex;
@@ -270,6 +270,7 @@
     }
     .pv-row {
       display: flex;
+      width: 100%;
     }
     .pv-row.user {
       justify-content: flex-end;
@@ -289,11 +290,17 @@
     .pv-row.user .pv-bubble {
       background: #f3f4f6;
       color: #111111;
+      font-size: 15.5px;
+      padding: 11px 16px;
     }
     .pv-row.assistant .pv-bubble {
+      width: 97%;
+      max-width: 97%;
+      font-size: 15px;
+      line-height: 1.6;
       background: transparent;
       color: #111111;
-      padding-left: 2px;
+      padding: 10px 4px 10px 2px;
     }
     .pv-status {
       font-size: 12px;
@@ -351,8 +358,8 @@
     }
     .pv-send {
       margin-left: 8px;
-      width: 34px;
-      height: 34px;
+      width: 38px;
+      height: 38px;
       flex-shrink: 0;
       border-radius: 999px;
       border: none;
@@ -474,9 +481,9 @@
       <div class="pv-header">
         <p class="pv-title"></p>
         <div class="pv-actions">
-          <button type="button" class="pv-close" aria-label="Close chat window">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          <button type="button" class="pv-close" aria-label="Minimize chat window">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9l6 6 6-6" />
             </svg>
           </button>
         </div>
